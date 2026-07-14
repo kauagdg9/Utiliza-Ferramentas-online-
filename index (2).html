@@ -1,0 +1,267 @@
+
+const periodicTable = {
+  H:1.008, He:4.0026, Li:6.94, Be:9.0122, B:10.81, C:12.011, N:14.007, O:15.999,
+  F:18.998, Ne:20.180, Na:22.990, Mg:24.305, Al:26.982, Si:28.085, P:30.974,
+  S:32.06, Cl:35.45, Ar:39.948, K:39.098, Ca:40.078, Sc:44.956, Ti:47.867,
+  V:50.942, Cr:51.996, Mn:54.938, Fe:55.845, Co:58.933, Ni:58.693, Cu:63.546,
+  Zn:65.38, Ga:69.723, Ge:72.630, As:74.922, Se:78.971, Br:79.904, Kr:83.798,
+  Rb:85.468, Sr:87.62, Ag:107.8682, Cd:112.414, I:126.90447, Ba:137.327,
+  Pt:195.084, Au:196.96657, Hg:200.592, Pb:207.2
+};
+
+function round(value, decimals = 2) {
+  const factor = 10 ** decimals;
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initPasswordGenerator();
+  initCharacterCounter();
+  initBmiCalculator();
+  initUnitConverter();
+  initMolarMassCalculator();
+  initDilutionCalculator();
+  initPercentageCalculator();
+  initQrGenerator();
+});
+
+function initPasswordGenerator() {
+  const form = document.getElementById("password-form");
+  if (!form) return;
+
+  const output = document.getElementById("password-output");
+  const generate = () => {
+    const length = Number(document.getElementById("password-length").value);
+    const sets = [];
+    if (document.getElementById("use-uppercase").checked) sets.push("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    if (document.getElementById("use-lowercase").checked) sets.push("abcdefghijklmnopqrstuvwxyz");
+    if (document.getElementById("use-numbers").checked) sets.push("0123456789");
+    if (document.getElementById("use-symbols").checked) sets.push("!@#$%&*()-_=+[]{}");
+
+    if (!sets.length) {
+      output.value = "Selecione pelo menos um tipo de caractere.";
+      return;
+    }
+
+    const all = sets.join("");
+    const values = new Uint32Array(length);
+    crypto.getRandomValues(values);
+
+    let password = "";
+    for (let i = 0; i < length; i++) {
+      password += all[values[i] % all.length];
+    }
+    output.value = password;
+  };
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    generate();
+  });
+  generate();
+}
+
+function initCharacterCounter() {
+  const input = document.getElementById("character-input");
+  if (!input) return;
+
+  const chars = document.getElementById("char-count");
+  const noSpaces = document.getElementById("char-count-no-spaces");
+  const words = document.getElementById("word-count");
+  const lines = document.getElementById("line-count");
+
+  const update = () => {
+    const value = input.value;
+    chars.textContent = value.length;
+    noSpaces.textContent = value.replace(/\s/g, "").length;
+    words.textContent = value.trim() ? value.trim().split(/\s+/).length : 0;
+    lines.textContent = value ? value.split(/\n/).length : 0;
+  };
+
+  input.addEventListener("input", update);
+  update();
+}
+
+function initBmiCalculator() {
+  const form = document.getElementById("bmi-form");
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const weight = Number(document.getElementById("weight").value);
+    const height = Number(document.getElementById("height").value);
+    const result = document.getElementById("bmi-result");
+
+    if (weight <= 0 || height <= 0) {
+      result.innerHTML = "<span class='danger'>Informe valores válidos.</span>";
+      return;
+    }
+
+    const bmi = weight / (height ** 2);
+    let classification = "";
+    if (bmi < 18.5) classification = "Abaixo do peso";
+    else if (bmi < 25) classification = "Peso adequado";
+    else if (bmi < 30) classification = "Sobrepeso";
+    else if (bmi < 35) classification = "Obesidade grau I";
+    else if (bmi < 40) classification = "Obesidade grau II";
+    else classification = "Obesidade grau III";
+
+    result.innerHTML = `<strong>IMC: ${round(bmi, 2)}</strong><br>${classification}`;
+  });
+}
+
+function initUnitConverter() {
+  const form = document.getElementById("unit-form");
+  if (!form) return;
+
+  const conversions = {
+    length: { m:1, km:1000, cm:0.01, mm:0.001 },
+    mass: { kg:1, g:0.001, mg:0.000001, t:1000 },
+    volume: { l:1, ml:0.001, m3:1000 }
+  };
+
+  const category = document.getElementById("unit-category");
+  const from = document.getElementById("unit-from");
+  const to = document.getElementById("unit-to");
+
+  const labels = {
+    length: [["m","Metros"],["km","Quilômetros"],["cm","Centímetros"],["mm","Milímetros"]],
+    mass: [["kg","Quilogramas"],["g","Gramas"],["mg","Miligramas"],["t","Toneladas"]],
+    volume: [["l","Litros"],["ml","Mililitros"],["m3","Metros cúbicos"]]
+  };
+
+  const populate = () => {
+    const options = labels[category.value]
+      .map(([value, label]) => `<option value="${value}">${label}</option>`)
+      .join("");
+    from.innerHTML = options;
+    to.innerHTML = options;
+    to.selectedIndex = 1;
+  };
+
+  category.addEventListener("change", populate);
+  populate();
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = Number(document.getElementById("unit-value").value);
+    const base = value * conversions[category.value][from.value];
+    const converted = base / conversions[category.value][to.value];
+    document.getElementById("unit-result").innerHTML =
+      `<strong>${round(converted, 6)} ${to.value}</strong>`;
+  });
+}
+
+function initMolarMassCalculator() {
+  const form = document.getElementById("molar-form");
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const formula = document.getElementById("chemical-formula").value.trim();
+    const result = document.getElementById("molar-result");
+
+    try {
+      const tokens = formula.match(/[A-Z][a-z]?|\d+|\(|\)/g);
+      if (!tokens || tokens.join("") !== formula) throw new Error();
+
+      const stack = [{}];
+      for (let i = 0; i < tokens.length; i++) {
+        const token = tokens[i];
+        if (token === "(") {
+          stack.push({});
+        } else if (token === ")") {
+          if (stack.length === 1) throw new Error();
+          const group = stack.pop();
+          const multiplier = /^\d+$/.test(tokens[i + 1] || "") ? Number(tokens[++i]) : 1;
+          for (const [element, count] of Object.entries(group)) {
+            stack[stack.length - 1][element] = (stack[stack.length - 1][element] || 0) + count * multiplier;
+          }
+        } else if (/^[A-Z]/.test(token)) {
+          if (!periodicTable[token]) throw new Error();
+          const count = /^\d+$/.test(tokens[i + 1] || "") ? Number(tokens[++i]) : 1;
+          stack[stack.length - 1][token] = (stack[stack.length - 1][token] || 0) + count;
+        } else {
+          throw new Error();
+        }
+      }
+
+      if (stack.length !== 1) throw new Error();
+
+      const composition = stack[0];
+      const mass = Object.entries(composition)
+        .reduce((sum, [element, count]) => sum + periodicTable[element] * count, 0);
+
+      const detail = Object.entries(composition)
+        .map(([element, count]) => `${element}: ${count}`)
+        .join(" · ");
+
+      result.innerHTML = `<strong>${round(mass, 4)} g·mol⁻¹</strong><br><small>${detail}</small>`;
+    } catch {
+      result.innerHTML = "<span class='danger'>Fórmula inválida ou elemento ainda não cadastrado.</span>";
+    }
+  });
+}
+
+function initDilutionCalculator() {
+  const form = document.getElementById("dilution-form");
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const c1 = Number(document.getElementById("c1").value);
+    const v1 = Number(document.getElementById("v1").value);
+    const c2 = Number(document.getElementById("c2").value);
+    const v2 = Number(document.getElementById("v2").value);
+    const unknown = document.getElementById("dilution-unknown").value;
+    let value;
+
+    if (unknown === "c1") value = (c2 * v2) / v1;
+    if (unknown === "v1") value = (c2 * v2) / c1;
+    if (unknown === "c2") value = (c1 * v1) / v2;
+    if (unknown === "v2") value = (c1 * v1) / c2;
+
+    const result = document.getElementById("dilution-result");
+    result.innerHTML = Number.isFinite(value)
+      ? `<strong>${unknown.toUpperCase()} = ${round(value, 6)}</strong>`
+      : "<span class='danger'>Preencha corretamente os três valores conhecidos.</span>";
+  });
+}
+
+function initPercentageCalculator() {
+  const form = document.getElementById("percentage-form");
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const part = Number(document.getElementById("percentage-part").value);
+    const total = Number(document.getElementById("percentage-total").value);
+    const result = document.getElementById("percentage-result");
+
+    if (total === 0) {
+      result.innerHTML = "<span class='danger'>O total não pode ser zero.</span>";
+      return;
+    }
+
+    result.innerHTML = `<strong>${round((part / total) * 100, 4)}%</strong>`;
+  });
+}
+
+function initQrGenerator() {
+  const form = document.getElementById("qr-form");
+  if (!form) return;
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const value = document.getElementById("qr-text").value.trim();
+    const output = document.getElementById("qr-output");
+
+    if (!value) {
+      output.innerHTML = "<span class='danger'>Digite um texto ou endereço.</span>";
+      return;
+    }
+
+    const url = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(value)}`;
+    output.innerHTML = `<img src="${url}" alt="QR Code gerado"><a class="btn btn-secondary" href="${url}" download="qrcode.png">Baixar QR Code</a>`;
+  });
+}
